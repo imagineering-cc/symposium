@@ -7,9 +7,7 @@
 
 import { TalkingHead } from 'talkinghead';
 
-const FALLBACK_AVATAR_URL = './avatars/dreamfinder.glb';
-
-/** Per-character avatar URL. Falls back to shared model if not found. */
+/** Per-character avatar URL. No fallback — each character needs their own model. */
 function avatarUrl(charId) {
   return `./avatars/${charId}.glb`;
 }
@@ -64,20 +62,17 @@ export class AvatarRenderer {
         cameraView: 'upper',
       });
 
-      // Try per-character model, fall back to shared Dreamfinder
-      let modelUrl = avatarUrl(charId);
-      try {
-        const check = await fetch(modelUrl, { method: 'HEAD' });
-        if (!check.ok) modelUrl = FALLBACK_AVATAR_URL;
-      } catch { modelUrl = FALLBACK_AVATAR_URL; }
+      const modelUrl = avatarUrl(charId);
+      const check = await fetch(modelUrl, { method: 'HEAD' });
+      if (!check.ok) {
+        throw new Error(`No avatar model found at ${modelUrl} — create one at avaturn.me and export as GLB`);
+      }
 
       await head.showAvatar({
         url: modelUrl,
         avatarMood: 'neutral',
         lipsyncLang: 'en',
       });
-
-      console.log(`[AvatarRenderer] ${meta.name} using ${modelUrl}`);
 
       // Warm resting face
       head.setMood('neutral');
