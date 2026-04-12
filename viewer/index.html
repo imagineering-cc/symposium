@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Symposium</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0a0f;
+      color: #e0e0e0;
+      font-family: 'Georgia', serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a0f 100%);
+      z-index: 100;
+    }
+
+    #start-screen h1 {
+      font-size: 3rem;
+      font-weight: 300;
+      letter-spacing: 0.3em;
+      margin-bottom: 0.5rem;
+      color: #d4a853;
+    }
+
+    #start-screen p {
+      font-size: 1.1rem;
+      color: #888;
+      margin-bottom: 2rem;
+      font-style: italic;
+    }
+
+    #start-btn {
+      padding: 1rem 3rem;
+      font-size: 1.2rem;
+      font-family: 'Georgia', serif;
+      background: transparent;
+      border: 1px solid #d4a853;
+      color: #d4a853;
+      cursor: pointer;
+      letter-spacing: 0.1em;
+      transition: all 0.3s ease;
+    }
+
+    #start-btn:hover {
+      background: #d4a853;
+      color: #0a0a0f;
+    }
+
+    #amphitheater {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: none;
+    }
+
+    /* Avatar slots arranged in a semicircle */
+    .avatar-slot {
+      position: absolute;
+      width: 200px;
+      height: 280px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .avatar-container {
+      width: 180px;
+      height: 220px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      transition: border-color 0.5s ease, box-shadow 0.5s ease;
+      background: #111122;
+    }
+
+    .avatar-slot.speaking .avatar-container {
+      border-color: #d4a853;
+      box-shadow: 0 0 30px rgba(212, 168, 83, 0.3);
+    }
+
+    .avatar-name {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      color: #888;
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
+
+    .avatar-slot.speaking .avatar-name {
+      color: #d4a853;
+    }
+
+    .avatar-provider {
+      font-size: 0.7rem;
+      color: #555;
+      margin-top: 2px;
+    }
+
+    /* Transcript overlay */
+    #transcript {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: 800px;
+      width: 90%;
+      background: rgba(10, 10, 15, 0.85);
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 16px 20px;
+      font-size: 1rem;
+      line-height: 1.5;
+      z-index: 10;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .transcript-entry {
+      margin-bottom: 8px;
+      opacity: 0;
+      animation: fadeIn 0.3s ease forwards;
+    }
+
+    .transcript-speaker {
+      color: #d4a853;
+      font-weight: bold;
+    }
+
+    .transcript-text {
+      color: #ccc;
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+
+    /* Status bar */
+    #status {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.8rem;
+      color: #555;
+      letter-spacing: 0.1em;
+      z-index: 10;
+    }
+
+    #debate-title {
+      position: fixed;
+      top: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 1.4rem;
+      color: #d4a853;
+      letter-spacing: 0.05em;
+      z-index: 10;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <div id="start-screen">
+    <h1>THE SYMPOSIUM</h1>
+    <p>Where the greatest minds debate across time</p>
+    <button id="start-btn">Enter the Amphitheater</button>
+  </div>
+
+  <div id="amphitheater">
+    <div id="status">Connecting...</div>
+    <div id="debate-title"></div>
+    <div id="transcript"></div>
+  </div>
+
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

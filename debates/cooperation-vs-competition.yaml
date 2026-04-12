@@ -1,0 +1,63 @@
+# The Symposium — Debate: Cooperation vs Competition
+#
+# Nash proved that rational self-interest leads to equilibria that nobody wants.
+# Can cooperation emerge from competitive systems, or is it always imposed?
+
+id: cooperation-vs-competition
+title: "Cooperation vs Competition"
+description: >
+  Nash showed that rational agents reach equilibria that may be far from
+  optimal. Von Neumann modeled zero-sum conflicts. Wiener warned about
+  systems optimizing without human oversight. Dijkstra argued for
+  discipline over improvisation. When should agents cooperate, when
+  should they compete, and who decides?
+
+participants:
+  - nash
+  - von-neumann
+  - wiener
+  - dijkstra
+  - turing
+  - shannon
+
+opening:
+  topic: >
+    The Prisoner's Dilemma shows that two rational agents will betray each
+    other even though mutual cooperation is better for both. Evolution uses
+    competition to produce cooperation. Markets use self-interest to produce
+    coordination. AI alignment asks how to make powerful agents serve human
+    goals. Is cooperation natural, constructed, or imposed? And what happens
+    when the agents are machines?
+  addressed_to: nash
+
+phases:
+  - name: "Opening Statements"
+    mode: moderated
+    order:
+      - nash
+      - von-neumann
+      - wiener
+      - dijkstra
+
+  - name: "Open Debate"
+    mode: open
+
+  - name: "Cross-Pollination"
+    mode: addressed
+    prompts:
+      - addressed_to: turing
+        question: "Turing, can a machine learn to cooperate, or only learn the strategy of cooperation? Is there a difference?"
+      - addressed_to: shannon
+        question: "Shannon, cooperation requires communication. What happens when the channel is noisy — literally and metaphorically?"
+      - addressed_to: von-neumann
+        question: "Von Neumann, you helped build nuclear deterrence — a cooperation mechanism based on mutual destruction. Is that cooperation or just a higher-stakes game?"
+      - addressed_to: dijkstra
+        question: "Dijkstra, your Dining Philosophers problem shows that cooperation requires protocol. Is protocol the only path, or can cooperation emerge without it?"
+
+  - name: "Closing Remarks"
+    mode: moderated
+    order:
+      - dijkstra
+      - wiener
+      - von-neumann
+      - nash

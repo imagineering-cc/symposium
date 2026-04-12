@@ -1,0 +1,59 @@
+# The Symposium — Debate: Information vs Meaning
+#
+# Shannon solved communication. But did he leave out the most important part?
+# Is meaning just high-entropy signal, or something fundamentally different?
+
+id: information-vs-meaning
+title: "Information vs Meaning"
+description: >
+  Shannon's information theory deliberately excludes meaning — "the semantic
+  aspects of communication are irrelevant to the engineering problem." But is
+  meaning truly irrelevant, or is it the thing that makes information matter?
+  How does meaning relate to computation, game theory, feedback, and proof?
+
+participants:
+  - shannon
+  - wiener
+  - turing
+  - lovelace
+  - nash
+  - godel
+
+opening:
+  topic: >
+    Shannon's foundational paper explicitly excludes meaning from information
+    theory. A random string has maximum entropy — maximum information — but
+    zero meaning. Meanwhile, a haiku has low entropy but profound meaning.
+    Is meaning outside the scope of formal analysis, or have we simply not
+    found the right formalism yet?
+  addressed_to: shannon
+
+phases:
+  - name: "Opening Statements"
+    mode: moderated
+    order:
+      - shannon
+      - wiener
+      - lovelace
+      - turing
+
+  - name: "Open Debate"
+    mode: open
+
+  - name: "Cross-Pollination"
+    mode: addressed
+    prompts:
+      - addressed_to: nash
+        question: "Nash, in a signaling game, the meaning of a message is defined by its strategic consequences. Is game theory the missing formalism for meaning?"
+      - addressed_to: godel
+        question: "Godel, is meaning the thing that lives in the gap between provable and true? Is your incompleteness theorem actually a theorem about meaning?"
+      - addressed_to: wiener
+        question: "Wiener, cybernetics says feedback creates purpose. Does purpose create meaning? Is meaning just the name we give to information that changes the system?"
+
+  - name: "Closing Remarks"
+    mode: moderated
+    order:
+      - turing
+      - wiener
+      - lovelace
+      - shannon

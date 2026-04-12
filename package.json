@@ -1,0 +1,12 @@
+{
+  "name": "symposium",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Distributed multi-agent historical debate system with embodied avatars over LiveKit",
+  "type": "module",
+  "workspaces": [
+    "agent",
+    "viewer",
+    "orchestrator"
+  ]
+}

@@ -1,0 +1,66 @@
+# The Symposium — Debate: Can Machines Think?
+#
+# The foundational debate in AI. Turing asked the question, Lovelace drew
+# the line, Godel showed the limits, and Shannon quantified the signal.
+# Now they argue about it in real time.
+
+id: can-machines-think
+title: "Can Machines Think?"
+description: >
+  Turing proposed the imitation game in 1950 as a way to sidestep the
+  unanswerable question of machine consciousness. Lovelace had already
+  drawn the line at origination a century earlier. Godel showed that
+  formal systems have inherent limits. Shannon asks how much information
+  "thinking" actually contains. Who's right?
+
+participants:
+  - turing
+  - godel
+  - lovelace
+  - shannon
+
+opening:
+  topic: >
+    In 1950, Turing proposed the imitation game: if a machine can fool
+    a human interrogator into thinking it's human, should we say it thinks?
+    Lovelace argued a century earlier that machines have no pretension to
+    originate anything. Godel showed that formal systems contain truths
+    they cannot prove. And Shannon reminds us that information is surprise,
+    not meaning. So — can machines think?
+  addressed_to: turing
+
+phases:
+  - name: "Opening Statements"
+    mode: moderated
+    description: "Each figure states their position in 2-3 sentences."
+    order:
+      - turing
+      - lovelace
+      - godel
+      - shannon
+
+  - name: "Open Debate"
+    mode: open
+    description: "Free-form exchange. Figures respond to each other naturally."
+
+  - name: "Cross-Pollination"
+    mode: addressed
+    description: "Directed questions to force cross-disciplinary thinking."
+    prompts:
+      - addressed_to: godel
+        question: "Godel, does your incompleteness theorem apply to neural networks, which are not formal systems in the traditional sense?"
+      - addressed_to: lovelace
+        question: "Ada, modern language models generate text that surprises their creators. Does this count as origination, or is it merely unforeseen computation?"
+      - addressed_to: shannon
+        question: "Shannon, what is the information content of consciousness? Can you quantify the difference between a thinking system and one that merely processes?"
+      - addressed_to: turing
+        question: "Turing, if the imitation game tests the judge rather than the machine, have we been asking the wrong question for 75 years?"
+
+  - name: "Closing Remarks"
+    mode: moderated
+    description: "Each figure gives their final position, informed by the debate."
+    order:
+      - shannon
+      - godel
+      - lovelace
+      - turing
