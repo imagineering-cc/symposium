@@ -7,7 +7,12 @@
 
 import { TalkingHead } from 'talkinghead';
 
-const AVATAR_URL = './avatars/dreamfinder.glb';
+const FALLBACK_AVATAR_URL = './avatars/dreamfinder.glb';
+
+/** Per-character avatar URL. Falls back to shared model if not found. */
+function avatarUrl(charId) {
+  return `./avatars/${charId}.glb`;
+}
 
 export class AvatarRenderer {
   /** @type {HTMLElement} */
@@ -59,11 +64,20 @@ export class AvatarRenderer {
         cameraView: 'upper',
       });
 
+      // Try per-character model, fall back to shared Dreamfinder
+      let modelUrl = avatarUrl(charId);
+      try {
+        const check = await fetch(modelUrl, { method: 'HEAD' });
+        if (!check.ok) modelUrl = FALLBACK_AVATAR_URL;
+      } catch { modelUrl = FALLBACK_AVATAR_URL; }
+
       await head.showAvatar({
-        url: AVATAR_URL,
+        url: modelUrl,
         avatarMood: 'neutral',
         lipsyncLang: 'en',
       });
+
+      console.log(`[AvatarRenderer] ${meta.name} using ${modelUrl}`);
 
       // Warm resting face
       head.setMood('neutral');
