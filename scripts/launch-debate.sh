@@ -10,8 +10,9 @@
 
 set -euo pipefail
 
-DEBATE_ID="${1:?Usage: launch-debate.sh <debate-id> [voice-mode]}"
+DEBATE_ID="${1:?Usage: launch-debate.sh <debate-id> [voice-mode] [provider-preset]}"
 VOICE_MODE="${2:-text}"
+PROVIDER_PRESET="${3:-claude-code}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
@@ -32,6 +33,7 @@ echo "  The Symposium"
 echo "  ─────────────────────────────"
 echo "  Debate: $DEBATE_ID"
 echo "  Voice:  $VOICE_MODE"
+echo "  LLM:    $PROVIDER_PRESET"
 echo "  Cast:   $(echo "$PARTICIPANTS" | tr '\n' ', ' | sed 's/,$//')"
 echo "  ─────────────────────────────"
 echo ""
@@ -55,7 +57,7 @@ trap cleanup EXIT INT TERM
 for CHAR in $PARTICIPANTS; do
   echo "Launching $CHAR..."
   cd "$ROOT_DIR/agent"
-  npx tsx src/index.ts dev --character="$CHAR" --debate="$DEBATE_ID" --voice="$VOICE_MODE" &
+  npx tsx src/index.ts dev --character="$CHAR" --debate="$DEBATE_ID" --voice="$VOICE_MODE" --providers="$PROVIDER_PRESET" &
   PIDS+=($!)
   sleep 1  # Stagger launches to avoid overwhelming LiveKit
 done

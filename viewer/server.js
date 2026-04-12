@@ -8,6 +8,7 @@ import express from "express";
 import { AccessToken } from "livekit-server-sdk";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { registerAgentTokenEndpoint } from "./token-dispenser.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.VIEWER_PORT ?? 3002;
@@ -15,6 +16,9 @@ const PORT = process.env.VIEWER_PORT ?? 3002;
 const app = express();
 app.use(express.static(__dirname));
 app.use(express.json());
+
+// Public token endpoint for remote agents
+registerAgentTokenEndpoint(app);
 
 /**
  * Generate a LiveKit access token for the viewer.

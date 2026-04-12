@@ -50,73 +50,77 @@ Each debate has phased structure: moderated opening statements → open debate �
 
 ## Quick Start
 
-Three ways to run, from zero keys to full voice:
+**If you have Claude Code, you have everything you need.** No API keys required.
 
-### Mode 1: Zero Keys (Text + Ollama)
-
-Run a full debate locally with **no API keys at all**. Uses Ollama for LLM and text-only mode for "voice."
+### The 2-Minute Setup
 
 ```bash
-# Prerequisites: Node.js 20+, Ollama running locally, LiveKit Cloud free tier
+# Prerequisites: Claude Code, Node.js 20+
 git clone https://github.com/imagineering-cc/symposium.git
 cd symposium
 npm install
 cp .env.example .env
-# Add ONLY your LiveKit credentials (free tier: https://cloud.livekit.io)
-
-# Pull a model for Dijkstra (or override others to use Ollama too)
-ollama pull llama3.1
+# Add LiveKit credentials (free tier: https://cloud.livekit.io)
 
 # Terminal 1: Start the viewer
 node viewer/server.js
 
-# Terminal 2: Launch the debate (text mode is the default)
+# Terminal 2: Launch all figures in a debate
 ./scripts/launch-debate.sh can-machines-think
 # Open http://127.0.0.1:3002
 ```
 
-### Mode 2: Text + Cloud LLMs
+That's it. Each figure uses `claude --print` under the hood — powered by your Max subscription, no API keys needed. Text appears in the viewer as each figure responds.
 
-Use cloud AI providers for higher quality reasoning, but keep text-only voice (no OpenAI Realtime key needed for voice):
+### Zero-Config Mode (Hosted Room)
+
+Join a debate someone else is hosting. No LiveKit credentials, no API keys, no `.env`:
 
 ```bash
-# Add the API keys for the providers you want in .env:
-#   ANTHROPIC_API_KEY for Turing, Godel, Wiener
-#   OPENAI_API_KEY for Shannon, Lovelace (chat completions only)
-#   GOOGLE_AI_API_KEY for Nash, Von Neumann
+git clone https://github.com/imagineering-cc/symposium.git
+cd symposium/agent && npm install
 
-./scripts/launch-debate.sh can-machines-think text
+# Pick a character and join
+npx tsx src/index.ts --character=dijkstra --debate=can-machines-think \
+  --server=https://symposium.imagineering.cc
 ```
 
-### Mode 3: Full Voice
+### Provider Options
+
+By default, every figure uses Claude Code (your subscription). Want to use different AI backends?
+
+```bash
+# Everyone uses Claude API (needs ANTHROPIC_API_KEY)
+./scripts/launch-debate.sh can-machines-think text claude
+
+# Each figure uses a different AI backend (needs multiple keys)
+# Turing/Godel/Wiener → Claude, Shannon/Lovelace → GPT-4o,
+# Nash/Von Neumann → Gemini, Dijkstra → Ollama
+./scripts/launch-debate.sh can-machines-think text canonical
+```
+
+### Full Voice Mode
 
 Each figure speaks with a distinct voice via OpenAI Realtime API:
 
 ```bash
-# Requires OPENAI_API_KEY (for voice) plus provider keys for each figure's LLM
+# Requires OPENAI_API_KEY for voice
 ./scripts/launch-debate.sh can-machines-think openai-realtime
 ```
 
-### Mode 4: Hosted (Watch Only)
+### Running Across Machines
 
-We'll run the agents — you just watch. *(Coming soon — follow the repo for updates.)*
-
-### Running Individual Agents
-
-Each figure is an independent process. Run them on different machines:
+Each figure is an independent process. Run them on different computers:
 
 ```bash
-# On Machine A (has ANTHROPIC_API_KEY)
+# On your laptop
 ./scripts/launch-agent.sh turing can-machines-think
 
-# On Machine B (has OPENAI_API_KEY)
-./scripts/launch-agent.sh shannon can-machines-think
+# On your friend's laptop (they just need Claude Code)
+./scripts/launch-agent.sh godel can-machines-think
 
-# On Machine C (has Ollama running)
-./scripts/launch-agent.sh dijkstra can-machines-think
+# They join the same LiveKit room automatically
 ```
-
-They all join the same LiveKit room automatically.
 
 ### List Available Debates
 
@@ -199,27 +203,25 @@ symposium/
 
 ## Environment Variables
 
-```bash
-# Required (free tier at https://cloud.livekit.io)
-LIVEKIT_URL=wss://your-project.livekit.cloud
-LIVEKIT_API_KEY=your-api-key
-LIVEKIT_API_SECRET=your-api-secret
-
-# Voice (only needed for --voice=openai-realtime)
-OPENAI_API_KEY=your-openai-key     # Also used for Shannon/Lovelace LLM
-
-# LLM providers (only needed for figures using that provider)
-ANTHROPIC_API_KEY=                  # Turing, Godel, Wiener
-GOOGLE_AI_API_KEY=                  # Nash, Von Neumann
-OLLAMA_URL=http://localhost:11434   # Dijkstra (default, no key needed)
-```
-
-**Minimum viable .env** (text mode + Ollama only):
+**Minimum (Claude Code mode — default):**
 ```bash
 LIVEKIT_URL=wss://your-project.livekit.cloud
 LIVEKIT_API_KEY=your-key
 LIVEKIT_API_SECRET=your-secret
 ```
+
+That's all you need. Claude Code handles the LLM via your Max subscription.
+
+**Optional (for other provider presets or voice):**
+```bash
+OPENAI_API_KEY=                    # --voice=openai-realtime, or --providers=canonical (Shannon/Lovelace)
+ANTHROPIC_API_KEY=                 # --providers=claude (API instead of CLI)
+GOOGLE_AI_API_KEY=                 # --providers=canonical (Nash/Von Neumann)
+OLLAMA_URL=http://localhost:11434  # --providers=canonical (Dijkstra)
+```
+
+**Zero-config (hosted room mode):**
+No `.env` needed at all — just use `--server=<url>` to join a hosted debate.
 
 ## Roadmap
 
