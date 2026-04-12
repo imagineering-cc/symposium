@@ -84,21 +84,52 @@ const llmProvider = createProvider(providerConfig);
 const identity = `symposium-${characterId}`;
 const roomName = process.env.SYMPOSIUM_ROOM ?? "symposium";
 
-const token = new AccessToken(
-  process.env.LIVEKIT_API_KEY,
-  process.env.LIVEKIT_API_SECRET,
-  { identity, name: character.displayName },
-);
-token.addGrant({
-  room: roomName,
-  roomJoin: true,
-  canPublish: true,
-  canSubscribe: true,
-  canPublishData: true,
-});
+// Connect to the room: either self-hosted (local LiveKit creds) or hosted (fetch token from server)
+const tokenServer = process.env.SYMPOSIUM_SERVER;
+let livekitUrl: string;
+let livekitToken: string;
+
+if (tokenServer) {
+  // Hosted mode: fetch token from the public token dispenser
+  console.log(`[${character.displayName}] Fetching token from ${tokenServer}...`);
+  const res = await fetch(`${tokenServer}/api/agent-token?character=${characterId}&debate=${debateId}`);
+  if (!res.ok) throw new Error(`Token server error: ${res.status} ${await res.text()}`);
+  const data = (await res.json()) as { token: string; url: string };
+  livekitUrl = data.url;
+  livekitToken = data.token;
+} else if (process.env.LIVEKIT_API_KEY) {
+  // Self-hosted mode: generate token locally
+  const token = new AccessToken(
+    process.env.LIVEKIT_API_KEY,
+    process.env.LIVEKIT_API_SECRET,
+    { identity, name: character.displayName },
+  );
+  token.addGrant({
+    room: roomName,
+    roomJoin: true,
+    canPublish: true,
+    canSubscribe: true,
+    canPublishData: true,
+  });
+  livekitUrl = process.env.LIVEKIT_URL!;
+  livekitToken = await token.toJwt();
+} else {
+  // Default: try the public hosted server
+  const defaultServer = "https://symposium.imagineering.cc";
+  console.log(`[${character.displayName}] No LiveKit creds found — using hosted server at ${defaultServer}`);
+  const res = await fetch(`${defaultServer}/api/agent-token?character=${characterId}&debate=${debateId}`);
+  if (!res.ok) {
+    console.error(`Failed to get token from ${defaultServer}: ${res.status}`);
+    console.error("Either set LIVEKIT_* env vars or ensure the hosted server is running.");
+    process.exit(1);
+  }
+  const data = (await res.json()) as { token: string; url: string };
+  livekitUrl = data.url;
+  livekitToken = data.token;
+}
 
 const room = new Room();
-await room.connect(process.env.LIVEKIT_URL!, await token.toJwt());
+await room.connect(livekitUrl, livekitToken);
 console.log(`[${character.displayName}] Connected to room: ${room.name}`);
 
 // ---------------------------------------------------------------------------

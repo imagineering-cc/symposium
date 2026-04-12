@@ -1,0 +1,14 @@
+services:
+  symposium:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: symposium
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3016:3000"
+    env_file:
+      - .env
+    environment:
+      - VIEWER_PORT=3000
+      - NODE_ENV=production

@@ -62,7 +62,10 @@ app.get("/api/token", async (req, res) => {
   }
 });
 
-app.listen(PORT, "127.0.0.1", () => {
+// In production (Docker), listen on all interfaces. Locally, just localhost.
+const HOST = process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1";
+
+app.listen(PORT, HOST, () => {
   console.log(`\n  Symposium Viewer`);
   console.log(`  ─────────────────────────────`);
   console.log(`  http://127.0.0.1:${PORT}`);

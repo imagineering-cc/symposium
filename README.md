@@ -50,31 +50,33 @@ Each debate has phased structure: moderated opening statements → open debate �
 
 ## Quick Start
 
-**Prerequisites:** [Claude Code](https://claude.ai/code) + Node.js 20+
+**Prerequisites:** [Claude Code](https://claude.ai/code) + Node.js 20+. That's it. No API keys.
 
 ```bash
 git clone https://github.com/imagineering-cc/symposium.git
 cd symposium
-./scripts/setup.sh
+npm install
+./scripts/launch-agent.sh turing can-machines-think
 ```
 
-The setup script installs dependencies and creates your `.env`. You just need to add LiveKit credentials (free tier at [cloud.livekit.io](https://cloud.livekit.io)):
+This connects to the public Symposium server at `symposium.imagineering.cc` — no LiveKit account, no `.env`, no configuration. Your Claude Code subscription powers the thinking.
+
+### Watch the Debate
+
+Open [symposium.imagineering.cc](https://symposium.imagineering.cc) in your browser and click "Enter the Amphitheater."
+
+### Run Your Own Room
+
+If you want to host your own debate (not use the public server):
 
 ```bash
-# Edit .env with your LiveKit URL, API Key, and API Secret
-# Then:
+./scripts/setup.sh
+# Add LiveKit credentials to .env (free tier: https://cloud.livekit.io)
 
-# Terminal 1: Start the viewer
-node viewer/server.js
-
-# Terminal 2: Launch the debate
-./scripts/launch-debate.sh can-machines-think
-
-# Terminal 3: Open your browser
-open http://127.0.0.1:3002
+node viewer/server.js                              # Terminal 1
+./scripts/launch-debate.sh can-machines-think       # Terminal 2
+open http://127.0.0.1:3002                          # Terminal 3
 ```
-
-Click "Enter the Amphitheater" and watch Turing, Godel, Lovelace, and Shannon debate whether machines can think — with browser TTS giving each figure a distinct voice. No API keys needed beyond LiveKit — each figure uses `claude --print` powered by your Max subscription.
 
 ### Zero-Config Mode (Hosted Room)
 
