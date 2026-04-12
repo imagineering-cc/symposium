@@ -2,17 +2,16 @@
 # Launch all agents for a debate.
 #
 # Usage:
-#   ./scripts/launch-debate.sh can-machines-think              # text mode (default)
-#   ./scripts/launch-debate.sh can-machines-think text          # text mode (explicit)
-#   ./scripts/launch-debate.sh can-machines-think openai-realtime  # full voice
+#   ./scripts/launch-debate.sh can-machines-think
+#   ./scripts/launch-debate.sh can-machines-think claude-code
+#   ./scripts/launch-debate.sh can-machines-think claude
 #
 # Each agent runs as a separate background process. Kill all with Ctrl+C.
 
 set -euo pipefail
 
-DEBATE_ID="${1:?Usage: launch-debate.sh <debate-id> [voice-mode] [provider-preset]}"
-VOICE_MODE="${2:-text}"
-PROVIDER_PRESET="${3:-claude-code}"
+DEBATE_ID="${1:?Usage: launch-debate.sh <debate-id> [provider-preset]}"
+PROVIDER_PRESET="${2:-claude-code}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
@@ -25,20 +24,18 @@ if [[ ! -f "$DEBATE_FILE" ]]; then
   exit 1
 fi
 
-# Extract participants using grep (portable, no yq dependency)
-PARTICIPANTS=$(grep -A 20 '^participants:' "$DEBATE_FILE" | grep '^ *- ' | sed 's/^ *- //' | tr -d ' ')
+# Extract participants — stop at the next top-level key (no leading spaces)
+PARTICIPANTS=$(sed -n '/^participants:/,/^[a-z]/p' "$DEBATE_FILE" | grep '^ *- ' | sed 's/^ *- //' | tr -d ' ' | tr -d '"')
 
 echo ""
 echo "  The Symposium"
 echo "  ─────────────────────────────"
 echo "  Debate: $DEBATE_ID"
-echo "  Voice:  $VOICE_MODE"
 echo "  LLM:    $PROVIDER_PRESET"
 echo "  Cast:   $(echo "$PARTICIPANTS" | tr '\n' ', ' | sed 's/,$//')"
 echo "  ─────────────────────────────"
 echo ""
 
-# Track PIDs for cleanup
 PIDS=()
 
 cleanup() {
@@ -47,19 +44,27 @@ cleanup() {
   for pid in "${PIDS[@]}"; do
     kill "$pid" 2>/dev/null || true
   done
-  wait
+  wait 2>/dev/null
   echo "All agents stopped."
 }
 
 trap cleanup EXIT INT TERM
 
-# Launch each participant as a background process
+# Source .env for LiveKit credentials
+if [[ -f "$ROOT_DIR/agent/.env" ]]; then
+  set -a; source "$ROOT_DIR/agent/.env"; set +a
+elif [[ -f "$ROOT_DIR/.env" ]]; then
+  set -a; source "$ROOT_DIR/.env"; set +a
+fi
+
 for CHAR in $PARTICIPANTS; do
   echo "Launching $CHAR..."
-  cd "$ROOT_DIR/agent"
-  npx tsx src/index.ts dev --character="$CHAR" --debate="$DEBATE_ID" --voice="$VOICE_MODE" --providers="$PROVIDER_PRESET" &
+  SYMPOSIUM_CHARACTER="$CHAR" \
+  SYMPOSIUM_DEBATE="$DEBATE_ID" \
+  SYMPOSIUM_PROVIDERS="$PROVIDER_PRESET" \
+  npx tsx "$ROOT_DIR/agent/src/run-direct.ts" &
   PIDS+=($!)
-  sleep 1  # Stagger launches to avoid overwhelming LiveKit
+  sleep 2
 done
 
 echo ""
@@ -67,5 +72,4 @@ echo "All agents launched. Press Ctrl+C to stop."
 echo "Open http://127.0.0.1:3002 to watch the debate."
 echo ""
 
-# Wait for all agents
 wait

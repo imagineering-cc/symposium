@@ -26,9 +26,7 @@
 
 import "dotenv/config";
 import { WorkerOptions, cli, defineAgent, type JobContext } from "@livekit/agents";
-import { Room, RoomEvent } from "@livekit/rtc-node";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
 import { loadCharacter } from "./character-loader.js";
 import { loadDebate, listDebates } from "./debate-loader.js";
 import { runAgent } from "./symposium-agent.js";
@@ -49,50 +47,32 @@ import { RealtimePipeline } from "./voice/realtime-pipeline.js";
 import { fetchJoinToken } from "./token-client.js";
 
 // ---------------------------------------------------------------------------
-// CLI argument parsing
+// Configuration via environment variables
+//
+// LiveKit's `cli.runApp` owns process.argv when using `dev`, so we use
+// environment variables for all Symposium-specific config. This also
+// makes it easier to configure via .env files and launch scripts.
 // ---------------------------------------------------------------------------
-const { values: rawArgs } = parseArgs({
-  options: {
-    character: { type: "string", short: "c" },
-    debate: { type: "string", short: "d" },
-    voice: { type: "string", short: "v" },
-    server: { type: "string", short: "s" },
-    providers: { type: "string", short: "p" },
-    list: { type: "boolean", short: "l" },
-  },
-  strict: false,
-  allowPositionals: true,
-});
-
-if (rawArgs.list) {
-  const debates = await listDebates();
-  console.log("Available debates:");
-  for (const d of debates) console.log(`  - ${d}`);
-  process.exit(0);
-}
-
-const characterId = rawArgs.character as string | undefined;
-const debateId = rawArgs.debate as string | undefined;
-const voiceMode = (rawArgs.voice as VoiceMode | undefined) ?? "text";
-const serverUrl = rawArgs.server as string | undefined;
-const providerPreset = (rawArgs.providers as string | undefined) ?? "claude-code";
+const characterId = process.env.SYMPOSIUM_CHARACTER;
+const debateId = process.env.SYMPOSIUM_DEBATE;
+const voiceMode = (process.env.SYMPOSIUM_VOICE as VoiceMode | undefined) ?? "text";
+const serverUrl = process.env.SYMPOSIUM_SERVER;
+const providerPreset = process.env.SYMPOSIUM_PROVIDERS ?? "claude-code";
 
 if (!characterId || !debateId) {
-  console.error("Usage: npx tsx src/index.ts --character=<id> --debate=<id> [options]");
+  console.error("Set SYMPOSIUM_CHARACTER and SYMPOSIUM_DEBATE environment variables.");
   console.error("");
-  console.error("Options:");
-  console.error("  --voice=text|openai-realtime  Voice mode (default: text)");
-  console.error("  --providers=claude-code|claude|canonical  LLM preset (default: claude-code)");
-  console.error("  --server=<url>                 Hosted token server (no LiveKit keys needed)");
-  console.error("  --list                         List available debates");
+  console.error("  SYMPOSIUM_CHARACTER=turing SYMPOSIUM_DEBATE=can-machines-think npx tsx src/index.ts dev");
   console.error("");
-  console.error("Characters: turing, godel, shannon, nash, lovelace, von-neumann, wiener, dijkstra");
+  console.error("Or use the launch script:");
+  console.error("  ./scripts/launch-agent.sh turing can-machines-think");
   console.error("");
-  console.error("Quickest start (just needs Claude Code + LiveKit free tier):");
-  console.error("  npx tsx src/index.ts dev --character=turing --debate=can-machines-think");
-  console.error("");
-  console.error("Zero API keys (connect to hosted room):");
-  console.error("  npx tsx src/index.ts --character=turing --debate=can-machines-think --server=https://symposium.imagineering.cc");
+  console.error("Environment variables:");
+  console.error("  SYMPOSIUM_CHARACTER    turing|godel|shannon|nash|lovelace|von-neumann|wiener|dijkstra");
+  console.error("  SYMPOSIUM_DEBATE       can-machines-think|information-vs-meaning|cooperation-vs-competition");
+  console.error("  SYMPOSIUM_VOICE        text (default) | openai-realtime");
+  console.error("  SYMPOSIUM_PROVIDERS    claude-code (default) | claude | canonical");
+  console.error("  SYMPOSIUM_SERVER       URL of hosted token dispenser (no LiveKit keys needed)");
   process.exit(1);
 }
 
@@ -103,7 +83,7 @@ if (!["text", "openai-realtime", "local"].includes(voiceMode)) {
 
 const providerMap = PROVIDER_PRESETS[providerPreset];
 if (!providerMap) {
-  console.error(`Unknown provider preset: ${providerPreset}. Valid: claude, canonical`);
+  console.error(`Unknown provider preset: ${providerPreset}. Valid: claude-code, claude, canonical`);
   process.exit(1);
 }
 
@@ -199,64 +179,36 @@ const agentName = `symposium-${characterId}`;
 const identity = agentName;
 const displayName = character.displayName;
 
-if (serverUrl) {
-  // Hosted mode: fetch token from server, connect directly via Room
-  console.log(`Fetching join token from ${serverUrl}...`);
-  const tokenData = await fetchJoinToken(characterId, debateId, `${serverUrl}/api/agent-token`);
-  console.log(`Token received. Joining room: ${tokenData.room}`);
+// ---------------------------------------------------------------------------
+// Agent definition — must be the default export for LiveKit worker subprocess
+// ---------------------------------------------------------------------------
+export default defineAgent({
+  entry: async (ctx: JobContext) => {
+    await runAgent(ctx, { character, debate, llmProvider, voicePipeline });
+  },
+});
 
-  const room = new Room();
-  await room.connect(tokenData.url, tokenData.token);
-  console.log(`[${displayName}] Connected to hosted room: ${room.name}`);
-
-  // In hosted mode, we create a minimal JobContext-compatible wrapper
-  // and run the agent directly. The full LiveKit Agents framework
-  // (worker registration, job dispatch) is bypassed.
-  // TODO: Create a proper shim for JobContext in hosted mode.
-  console.log(`[${displayName}] Hosted mode agent running. Press Ctrl+C to stop.`);
-
-  await new Promise<void>((resolve) => {
-    room.on(RoomEvent.Disconnected, () => {
-      console.log(`[${displayName}] Disconnected from hosted room.`);
-      resolve();
-    });
-
-    process.on("SIGINT", () => {
-      console.log(`[${displayName}] Shutting down...`);
-      room.disconnect();
-    });
-  });
-} else {
-  // Self-hosted mode: use LiveKit Agents framework
-  const agent = defineAgent({
-    entry: async (ctx: JobContext) => {
-      await runAgent(ctx, { character, debate, llmProvider, voicePipeline });
-    },
+// ---------------------------------------------------------------------------
+// Run
+// ---------------------------------------------------------------------------
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.on("SIGTERM", () => {
+    console.log(`[${displayName}] SIGTERM received, shutting down...`);
+    process.exit(0);
   });
 
-  // Re-export for LiveKit CLI
-  // @ts-expect-error — dynamic default export for LiveKit agents framework
-  globalThis.__symposium_agent = agent;
+  process.on("SIGINT", () => {
+    console.log(`[${displayName}] SIGINT received, shutting down...`);
+    process.exit(0);
+  });
 
-  if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    process.on("SIGTERM", () => {
-      console.log(`[${displayName}] SIGTERM received, shutting down...`);
-      process.exit(0);
-    });
-
-    process.on("SIGINT", () => {
-      console.log(`[${displayName}] SIGINT received, shutting down...`);
-      process.exit(0);
-    });
-
-    cli.runApp(
-      new WorkerOptions({
-        agent: fileURLToPath(import.meta.url),
-        agentName,
-        requestFunc: async (req) => {
-          await req.accept(displayName, identity);
-        },
-      }),
-    );
-  }
+  cli.runApp(
+    new WorkerOptions({
+      agent: fileURLToPath(import.meta.url),
+      agentName,
+      requestFunc: async (req) => {
+        await req.accept(displayName, identity);
+      },
+    }),
+  );
 }

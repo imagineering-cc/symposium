@@ -1,30 +1,32 @@
 /**
- * Symposium Viewer — browser app that renders debate avatars.
+ * Symposium Viewer — browser app that renders debate avatars with TTS.
  *
- * Joins a LiveKit room as an observer, receives audio from all agents,
- * and drives avatar state from data channel messages.
+ * Joins a LiveKit room as an observer, receives transcript messages,
+ * speaks them aloud using the Web Speech API (browser-native TTS),
+ * and renders avatar slots with speaking indicators.
  *
- * For MVP: renders placeholder avatars (styled divs with names and
- * speaking indicators) instead of full TalkingHead 3D models.
- * TalkingHead integration comes in Phase 2.
+ * Each character gets a distinct voice via pitch/rate/voice selection.
  */
 
 // LiveKit JS SDK from CDN
 const LIVEKIT_SDK_URL = "https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.js";
 
-/** Character metadata for display. */
+/** Character metadata for display and TTS voice. */
 const CHARACTER_META = {
-  turing:       { name: "Alan Turing",      provider: "Claude",  color: "#7b68ee" },
-  godel:        { name: "Kurt Godel",       provider: "Claude",  color: "#9370db" },
-  shannon:      { name: "Claude Shannon",   provider: "GPT-4o",  color: "#3cb371" },
-  nash:         { name: "John Nash",        provider: "Gemini",  color: "#4682b4" },
-  lovelace:     { name: "Ada Lovelace",     provider: "GPT-4o",  color: "#db7093" },
-  "von-neumann": { name: "John von Neumann", provider: "Gemini", color: "#cd853f" },
-  wiener:       { name: "Norbert Wiener",   provider: "Claude",  color: "#8fbc8f" },
-  dijkstra:     { name: "Edsger Dijkstra",  provider: "Ollama",  color: "#b0c4de" },
+  turing:        { name: "Alan Turing",       provider: "Claude",  color: "#7b68ee", pitch: 1.0,  rate: 0.95 },
+  godel:         { name: "Kurt Godel",        provider: "Claude",  color: "#9370db", pitch: 0.85, rate: 0.85 },
+  shannon:       { name: "Claude Shannon",    provider: "GPT-4o",  color: "#3cb371", pitch: 1.1,  rate: 1.05 },
+  nash:          { name: "John Nash",         provider: "Gemini",  color: "#4682b4", pitch: 0.9,  rate: 0.9  },
+  lovelace:      { name: "Ada Lovelace",      provider: "GPT-4o",  color: "#db7093", pitch: 1.3,  rate: 0.95 },
+  "von-neumann": { name: "John von Neumann",  provider: "Gemini",  color: "#cd853f", pitch: 0.95, rate: 1.1  },
+  wiener:        { name: "Norbert Wiener",    provider: "Claude",  color: "#8fbc8f", pitch: 0.8,  rate: 0.9  },
+  dijkstra:      { name: "Edsger Dijkstra",   provider: "Ollama",  color: "#b0c4de", pitch: 1.05, rate: 0.85 },
 };
 
 let room = null;
+const agents = new Map();
+let speechQueue = [];
+let isSpeaking = false;
 
 // ---------------------------------------------------------------------------
 // Start screen
@@ -37,6 +39,73 @@ document.getElementById("start-btn").addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Browser TTS
+// ---------------------------------------------------------------------------
+
+/** Available voices, populated on load. */
+let voices = [];
+
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
+  console.log(`[TTS] ${voices.length} voices available`);
+}
+
+// Voices load async in some browsers
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+/**
+ * Speak text aloud using the Web Speech API.
+ * Each character gets a distinct pitch and rate.
+ * Queues utterances so characters don't talk over each other.
+ */
+function speakText(charId, text) {
+  speechQueue.push({ charId, text });
+  processQueue();
+}
+
+function processQueue() {
+  if (isSpeaking || speechQueue.length === 0) return;
+  isSpeaking = true;
+
+  const { charId, text } = speechQueue.shift();
+  const meta = CHARACTER_META[charId];
+  if (!meta) { isSpeaking = false; processQueue(); return; }
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.pitch = meta.pitch;
+  utterance.rate = meta.rate;
+  utterance.volume = 1.0;
+
+  // Try to pick a distinct voice for each character
+  if (voices.length > 0) {
+    // Prefer English voices, spread across available options
+    const englishVoices = voices.filter(v => v.lang.startsWith("en"));
+    const pool = englishVoices.length > 0 ? englishVoices : voices;
+    const charIndex = Object.keys(CHARACTER_META).indexOf(charId);
+    utterance.voice = pool[charIndex % pool.length];
+  }
+
+  // Highlight avatar while speaking
+  const slot = document.getElementById(`avatar-${charId}`);
+  if (slot) slot.classList.add("speaking");
+
+  utterance.onend = () => {
+    if (slot) slot.classList.remove("speaking");
+    isSpeaking = false;
+    processQueue();
+  };
+
+  utterance.onerror = () => {
+    if (slot) slot.classList.remove("speaking");
+    isSpeaking = false;
+    processQueue();
+  };
+
+  speechSynthesis.speak(utterance);
+}
+
+// ---------------------------------------------------------------------------
 // LiveKit connection
 // ---------------------------------------------------------------------------
 
@@ -44,7 +113,6 @@ async function connectToRoom() {
   const status = document.getElementById("status");
   status.textContent = "Loading LiveKit SDK...";
 
-  // Dynamically load LiveKit SDK
   await loadScript(LIVEKIT_SDK_URL);
   const { Room, RoomEvent, Track } = window.LivekitClient;
 
@@ -53,17 +121,14 @@ async function connectToRoom() {
 
   room = new Room();
 
-  // Track which agents are in the room
-  const agents = new Map();
-
   // --- Event handlers ---
 
   room.on(RoomEvent.ParticipantConnected, (participant) => {
     const charId = extractCharacterId(participant.identity);
     if (charId && CHARACTER_META[charId]) {
       console.log(`Agent joined: ${CHARACTER_META[charId].name}`);
-      addAvatarSlot(charId, agents);
-      layoutAvatars(agents);
+      addAvatarSlot(charId);
+      layoutAvatars();
     }
   });
 
@@ -73,11 +138,11 @@ async function connectToRoom() {
       const slot = document.getElementById(`avatar-${charId}`);
       if (slot) slot.remove();
       agents.delete(charId);
-      layoutAvatars(agents);
+      layoutAvatars();
     }
   });
 
-  // Audio: auto-attach to audio elements
+  // Audio: auto-attach (for future openai-realtime voice mode)
   room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
     if (track.kind === Track.Kind.Audio) {
       const el = track.attach();
@@ -99,7 +164,7 @@ async function connectToRoom() {
       if (topic === "avatar-state") {
         updateAvatarState(data);
       } else if (topic === "transcript") {
-        addTranscriptEntry(data);
+        handleTranscript(data);
       } else if (topic === "debate-control") {
         updateDebateState(data);
       }
@@ -112,23 +177,49 @@ async function connectToRoom() {
 
   status.textContent = "Connecting to room...";
   await room.connect(tokenData.url, tokenData.token);
-  status.textContent = `Connected as observer`;
+  status.textContent = "Connected — waiting for debaters...";
 
   // Add existing participants
   for (const participant of room.remoteParticipants.values()) {
     const charId = extractCharacterId(participant.identity);
     if (charId && CHARACTER_META[charId]) {
-      addAvatarSlot(charId, agents);
+      addAvatarSlot(charId);
     }
   }
-  layoutAvatars(agents);
+  layoutAvatars();
 }
 
 // ---------------------------------------------------------------------------
-// Avatar rendering (MVP: styled divs, not 3D models)
+// Transcript handling — display + TTS
 // ---------------------------------------------------------------------------
 
-function addAvatarSlot(charId, agents) {
+function handleTranscript(data) {
+  // Add to visual transcript
+  addTranscriptEntry(data);
+
+  // Speak aloud via browser TTS
+  if (data.speaker && data.text) {
+    // Also ensure avatar slot exists
+    if (!agents.has(data.speaker) && CHARACTER_META[data.speaker]) {
+      addAvatarSlot(data.speaker);
+      layoutAvatars();
+    }
+
+    speakText(data.speaker, data.text);
+
+    // Update status
+    const meta = CHARACTER_META[data.speaker];
+    if (meta) {
+      document.getElementById("status").textContent = `${meta.name} is speaking...`;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Avatar rendering
+// ---------------------------------------------------------------------------
+
+function addAvatarSlot(charId) {
   if (agents.has(charId)) return;
   agents.set(charId, { speaking: false, mood: "neutral" });
 
@@ -141,20 +232,21 @@ function addAvatarSlot(charId, agents) {
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 4rem;
       background: linear-gradient(135deg, ${meta.color}22, ${meta.color}11);
     ">
       <div style="
-        width: 80px; height: 80px;
+        width: 100px; height: 100px;
         border-radius: 50%;
         background: ${meta.color}33;
-        border: 2px solid ${meta.color}66;
+        border: 3px solid ${meta.color}66;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 2rem;
+        font-size: 2.5rem;
         color: ${meta.color};
-      ">${meta.name[0]}</div>
+        font-family: Georgia, serif;
+        transition: all 0.3s ease;
+      ">${meta.name.split(" ").map(n => n[0]).join("")}</div>
     </div>
     <div class="avatar-name">${meta.name}</div>
     <div class="avatar-provider">${meta.provider}</div>
@@ -163,21 +255,20 @@ function addAvatarSlot(charId, agents) {
   document.getElementById("amphitheater").appendChild(slot);
 }
 
-function layoutAvatars(agents) {
+function layoutAvatars() {
   const ids = Array.from(agents.keys());
   const n = ids.length;
   if (n === 0) return;
 
   const cx = window.innerWidth / 2;
-  const cy = window.innerHeight * 0.45;
+  const cy = window.innerHeight * 0.42;
   const radiusX = Math.min(window.innerWidth * 0.4, 500);
-  const radiusY = Math.min(window.innerHeight * 0.3, 250);
+  const radiusY = Math.min(window.innerHeight * 0.28, 220);
 
-  // Arrange in a semicircle (arc from π to 0, i.e., left to right)
   ids.forEach((id, i) => {
     const angle = Math.PI - (i / Math.max(n - 1, 1)) * Math.PI;
-    const x = cx + radiusX * Math.cos(angle) - 100; // center the 200px slot
-    const y = cy - radiusY * Math.sin(angle) - 140; // center the 280px slot
+    const x = cx + radiusX * Math.cos(angle) - 100;
+    const y = cy - radiusY * Math.sin(angle) - 140;
 
     const slot = document.getElementById(`avatar-${id}`);
     if (slot) {
@@ -199,25 +290,24 @@ function updateAvatarState(state) {
 }
 
 // ---------------------------------------------------------------------------
-// Transcript
+// Transcript display
 // ---------------------------------------------------------------------------
 
 function addTranscriptEntry(data) {
   const container = document.getElementById("transcript");
-  const meta = CHARACTER_META[data.speaker] ?? { name: data.displayName ?? "Unknown" };
+  const meta = CHARACTER_META[data.speaker] ?? { name: data.displayName ?? "Unknown", color: "#888" };
 
   const entry = document.createElement("div");
   entry.className = "transcript-entry";
   entry.innerHTML = `
-    <span class="transcript-speaker">${meta.name}:</span>
+    <span class="transcript-speaker" style="color: ${meta.color}">${meta.name}:</span>
     <span class="transcript-text">${escapeHtml(data.text)}</span>
   `;
 
   container.appendChild(entry);
   container.scrollTop = container.scrollHeight;
 
-  // Keep max 20 entries
-  while (container.children.length > 20) {
+  while (container.children.length > 50) {
     container.removeChild(container.firstChild);
   }
 }
@@ -254,14 +344,6 @@ function loadScript(url) {
   });
 }
 
-// Handle window resize
 window.addEventListener("resize", () => {
-  if (room) {
-    const agents = new Map();
-    for (const p of room.remoteParticipants.values()) {
-      const charId = extractCharacterId(p.identity);
-      if (charId) agents.set(charId, {});
-    }
-    layoutAvatars(agents);
-  }
+  if (room) layoutAvatars();
 });

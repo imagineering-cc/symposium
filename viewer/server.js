@@ -6,6 +6,7 @@
 import "dotenv/config";
 import express from "express";
 import { AccessToken } from "livekit-server-sdk";
+import { RoomAgentDispatch, RoomConfiguration } from "@livekit/protocol";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { registerAgentTokenEndpoint } from "./token-dispenser.js";
@@ -28,6 +29,10 @@ app.get("/api/token", async (req, res) => {
   const room = req.query.room ?? "symposium";
   const identity = `viewer-${Date.now()}`;
 
+  // Which agents to dispatch (from query param or default cast)
+  const agentsParam = req.query.agents ?? "turing,godel,shannon,lovelace";
+  const agentNames = agentsParam.split(",").map(a => `symposium-${a.trim()}`);
+
   try {
     const token = new AccessToken(
       process.env.LIVEKIT_API_KEY,
@@ -39,8 +44,15 @@ app.get("/api/token", async (req, res) => {
       roomJoin: true,
       canPublish: false,
       canSubscribe: true,
-      canPublishData: true, // For moderator controls
+      canPublishData: true,
     });
+
+    // Dispatch all debate agents when the viewer joins the room
+    token.roomConfig = new RoomConfiguration({
+      agents: agentNames.map(name => new RoomAgentDispatch({ agentName: name })),
+    });
+
+    console.log(`[Token] Dispatching agents: ${agentNames.join(", ")}`);
 
     const jwt = await token.toJwt();
     res.json({ token: jwt, url: process.env.LIVEKIT_URL, identity });
