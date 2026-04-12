@@ -50,27 +50,31 @@ Each debate has phased structure: moderated opening statements → open debate �
 
 ## Quick Start
 
-**If you have Claude Code, you have everything you need.** No API keys required.
-
-### The 2-Minute Setup
+**Prerequisites:** [Claude Code](https://claude.ai/code) + Node.js 20+
 
 ```bash
-# Prerequisites: Claude Code, Node.js 20+
 git clone https://github.com/imagineering-cc/symposium.git
 cd symposium
-npm install
-cp .env.example .env
-# Add LiveKit credentials (free tier: https://cloud.livekit.io)
+./scripts/setup.sh
+```
+
+The setup script installs dependencies and creates your `.env`. You just need to add LiveKit credentials (free tier at [cloud.livekit.io](https://cloud.livekit.io)):
+
+```bash
+# Edit .env with your LiveKit URL, API Key, and API Secret
+# Then:
 
 # Terminal 1: Start the viewer
 node viewer/server.js
 
-# Terminal 2: Launch all figures in a debate
+# Terminal 2: Launch the debate
 ./scripts/launch-debate.sh can-machines-think
-# Open http://127.0.0.1:3002
+
+# Terminal 3: Open your browser
+open http://127.0.0.1:3002
 ```
 
-That's it. Each figure uses `claude --print` under the hood — powered by your Max subscription, no API keys needed. Text appears in the viewer as each figure responds.
+Click "Enter the Amphitheater" and watch Turing, Godel, Lovelace, and Shannon debate whether machines can think — with browser TTS giving each figure a distinct voice. No API keys needed beyond LiveKit — each figure uses `claude --print` powered by your Max subscription.
 
 ### Zero-Config Mode (Hosted Room)
 
