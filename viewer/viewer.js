@@ -16,14 +16,14 @@ const LIVEKIT_SDK_URL = "https://cdn.jsdelivr.net/npm/livekit-client@2/dist/live
 
 /** Character metadata for display and TTS voice. */
 const CHARACTER_META = {
-  turing:        { name: "Alan Turing",       provider: "Claude",  color: "#7b68ee", pitch: 1.0,  rate: 0.95 },
-  godel:         { name: "Kurt Godel",        provider: "Claude",  color: "#9370db", pitch: 0.85, rate: 0.85 },
-  shannon:       { name: "Claude Shannon",    provider: "GPT-4o",  color: "#3cb371", pitch: 1.1,  rate: 1.05 },
-  nash:          { name: "John Nash",         provider: "Gemini",  color: "#4682b4", pitch: 0.9,  rate: 0.9  },
-  lovelace:      { name: "Ada Lovelace",      provider: "GPT-4o",  color: "#db7093", pitch: 1.3,  rate: 0.95 },
-  "von-neumann": { name: "John von Neumann",  provider: "Gemini",  color: "#cd853f", pitch: 0.95, rate: 1.1  },
-  wiener:        { name: "Norbert Wiener",    provider: "Claude",  color: "#8fbc8f", pitch: 0.8,  rate: 0.9  },
-  dijkstra:      { name: "Edsger Dijkstra",   provider: "Ollama",  color: "#b0c4de", pitch: 1.05, rate: 0.85 },
+  turing:        { name: "Alan Turing",       provider: "Claude",  color: "#7b68ee", pitch: 1.0,  rate: 1.4 },
+  godel:         { name: "Kurt Godel",        provider: "Claude",  color: "#9370db", pitch: 0.8,  rate: 1.2 },
+  shannon:       { name: "Claude Shannon",    provider: "GPT-4o",  color: "#3cb371", pitch: 1.15, rate: 1.5 },
+  nash:          { name: "John Nash",         provider: "Gemini",  color: "#4682b4", pitch: 0.85, rate: 1.3  },
+  lovelace:      { name: "Ada Lovelace",      provider: "GPT-4o",  color: "#db7093", pitch: 1.35, rate: 1.35 },
+  "von-neumann": { name: "John von Neumann",  provider: "Gemini",  color: "#cd853f", pitch: 0.95, rate: 1.5  },
+  wiener:        { name: "Norbert Wiener",    provider: "Claude",  color: "#8fbc8f", pitch: 0.75, rate: 1.25 },
+  dijkstra:      { name: "Edsger Dijkstra",   provider: "Ollama",  color: "#b0c4de", pitch: 1.1,  rate: 1.2  },
 };
 
 let room = null;

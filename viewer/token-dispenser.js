@@ -29,29 +29,24 @@ export function registerAgentTokenEndpoint(app) {
       return res.status(400).json({
         error: "Missing required parameter: character",
         usage: "/api/agent-token?character=turing&debate=can-machines-think",
+        hint: "Any character name works — create your own character DNA in characters/",
       });
     }
 
-    // Validate character ID
-    const validCharacters = [
-      "turing", "godel", "shannon", "nash",
-      "lovelace", "von-neumann", "wiener", "dijkstra",
-    ];
-    if (!validCharacters.includes(character)) {
-      return res.status(400).json({
-        error: `Invalid character: ${character}`,
-        valid: validCharacters,
-      });
+    // Sanitize character ID (alphanumeric + hyphens only, max 30 chars)
+    const sanitized = character.replace(/[^a-z0-9-]/gi, "").slice(0, 30).toLowerCase();
+    if (!sanitized) {
+      return res.status(400).json({ error: "Invalid character name" });
     }
 
     const room = `symposium-${debate}`;
-    const identity = `symposium-${character}`;
+    const identity = `symposium-${sanitized}`;
 
     try {
       const token = new AccessToken(
         process.env.LIVEKIT_API_KEY,
         process.env.LIVEKIT_API_SECRET,
-        { identity, name: character },
+        { identity, name: sanitized },
       );
       token.addGrant({
         room,
@@ -69,7 +64,7 @@ export function registerAgentTokenEndpoint(app) {
         identity,
       });
 
-      console.log(`[Token] Issued agent token for ${character} in ${room}`);
+      console.log(`[Token] Issued agent token for ${sanitized} in ${room}`);
     } catch (err) {
       console.error("Agent token generation error:", err);
       res.status(500).json({ error: "Failed to generate token" });
