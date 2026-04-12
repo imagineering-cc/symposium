@@ -3,10 +3,13 @@
  *
  * Joins a LiveKit room as an observer, receives transcript messages,
  * speaks them aloud using the Web Speech API (browser-native TTS),
- * and renders avatar slots with speaking indicators.
+ * and renders 3D TalkingHead avatars in an amphitheater layout.
  *
- * Each character gets a distinct voice via pitch/rate/voice selection.
+ * Each character gets a distinct voice via pitch/rate/voice selection,
+ * and a 3D avatar (shared GLB model with per-character color tint).
  */
+
+import { AvatarRenderer } from './avatar-renderer.js';
 
 // LiveKit JS SDK from CDN
 const LIVEKIT_SDK_URL = "https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.js";
@@ -28,6 +31,9 @@ const agents = new Map();
 let speechQueue = [];
 let isSpeaking = false;
 
+/** @type {AvatarRenderer} */
+let avatarRenderer = null;
+
 // ---------------------------------------------------------------------------
 // Start screen
 // ---------------------------------------------------------------------------
@@ -35,6 +41,10 @@ let isSpeaking = false;
 document.getElementById("start-btn").addEventListener("click", async () => {
   document.getElementById("start-screen").style.display = "none";
   document.getElementById("amphitheater").style.display = "block";
+
+  // Initialize the 3D avatar renderer
+  avatarRenderer = new AvatarRenderer(document.getElementById("amphitheater"));
+
   await connectToRoom();
 });
 
@@ -86,17 +96,24 @@ function processQueue() {
     utterance.voice = pool[charIndex % pool.length];
   }
 
-  // Highlight avatar while speaking
+  // Highlight avatar while speaking (via 3D renderer)
+  if (avatarRenderer) {
+    avatarRenderer.setSpeaking(charId, true);
+  }
+
+  // Also highlight legacy slot if present
   const slot = document.getElementById(`avatar-${charId}`);
   if (slot) slot.classList.add("speaking");
 
   utterance.onend = () => {
+    if (avatarRenderer) avatarRenderer.setSpeaking(charId, false);
     if (slot) slot.classList.remove("speaking");
     isSpeaking = false;
     processQueue();
   };
 
   utterance.onerror = () => {
+    if (avatarRenderer) avatarRenderer.setSpeaking(charId, false);
     if (slot) slot.classList.remove("speaking");
     isSpeaking = false;
     processQueue();
@@ -127,18 +144,19 @@ async function connectToRoom() {
     const charId = extractCharacterId(participant.identity);
     if (charId && CHARACTER_META[charId]) {
       console.log(`Agent joined: ${CHARACTER_META[charId].name}`);
-      addAvatarSlot(charId);
-      layoutAvatars();
+      ensureAvatar(charId);
     }
   });
 
   room.on(RoomEvent.ParticipantDisconnected, (participant) => {
     const charId = extractCharacterId(participant.identity);
     if (charId) {
+      // Remove from 3D renderer
+      if (avatarRenderer) avatarRenderer.removeCharacter(charId);
+      // Remove legacy slot
       const slot = document.getElementById(`avatar-${charId}`);
       if (slot) slot.remove();
       agents.delete(charId);
-      layoutAvatars();
     }
   });
 
@@ -183,10 +201,9 @@ async function connectToRoom() {
   for (const participant of room.remoteParticipants.values()) {
     const charId = extractCharacterId(participant.identity);
     if (charId && CHARACTER_META[charId]) {
-      addAvatarSlot(charId);
+      ensureAvatar(charId);
     }
   }
-  layoutAvatars();
 }
 
 // ---------------------------------------------------------------------------
@@ -201,11 +218,16 @@ function handleTranscript(data) {
   if (data.speaker && data.text) {
     // Also ensure avatar slot exists
     if (!agents.has(data.speaker) && CHARACTER_META[data.speaker]) {
-      addAvatarSlot(data.speaker);
-      layoutAvatars();
+      ensureAvatar(data.speaker);
     }
 
     speakText(data.speaker, data.text);
+
+    // Trigger mouth animation on the 3D avatar (backup if avatar-state
+    // messages aren't flowing — the TTS onend will stop it)
+    if (avatarRenderer) {
+      avatarRenderer.triggerSpeech(data.speaker, data.text);
+    }
 
     // Update status
     const meta = CHARACTER_META[data.speaker];
@@ -216,72 +238,44 @@ function handleTranscript(data) {
 }
 
 // ---------------------------------------------------------------------------
-// Avatar rendering
+// Avatar management — 3D (primary) + legacy fallback
 // ---------------------------------------------------------------------------
 
-function addAvatarSlot(charId) {
+/**
+ * Ensure a character has both a 3D avatar and is tracked in state.
+ */
+async function ensureAvatar(charId) {
   if (agents.has(charId)) return;
   agents.set(charId, { speaking: false, mood: "neutral" });
 
   const meta = CHARACTER_META[charId];
-  const slot = document.createElement("div");
-  slot.id = `avatar-${charId}`;
-  slot.className = "avatar-slot";
-  slot.innerHTML = `
-    <div class="avatar-container" style="
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, ${meta.color}22, ${meta.color}11);
-    ">
-      <div style="
-        width: 100px; height: 100px;
-        border-radius: 50%;
-        background: ${meta.color}33;
-        border: 3px solid ${meta.color}66;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 2.5rem;
-        color: ${meta.color};
-        font-family: Georgia, serif;
-        transition: all 0.3s ease;
-      ">${meta.name.split(" ").map(n => n[0]).join("")}</div>
-    </div>
-    <div class="avatar-name">${meta.name}</div>
-    <div class="avatar-provider">${meta.provider}</div>
-  `;
+  if (!meta) return;
 
-  document.getElementById("amphitheater").appendChild(slot);
-}
+  const loadingEl = document.getElementById("avatar-loading");
 
-function layoutAvatars() {
-  const ids = Array.from(agents.keys());
-  const n = ids.length;
-  if (n === 0) return;
-
-  const cx = window.innerWidth / 2;
-  const cy = window.innerHeight * 0.42;
-  const radiusX = Math.min(window.innerWidth * 0.4, 500);
-  const radiusY = Math.min(window.innerHeight * 0.28, 220);
-
-  ids.forEach((id, i) => {
-    const angle = Math.PI - (i / Math.max(n - 1, 1)) * Math.PI;
-    const x = cx + radiusX * Math.cos(angle) - 100;
-    const y = cy - radiusY * Math.sin(angle) - 140;
-
-    const slot = document.getElementById(`avatar-${id}`);
-    if (slot) {
-      slot.style.left = `${x}px`;
-      slot.style.top = `${y}px`;
+  // Add to 3D renderer
+  if (avatarRenderer) {
+    if (loadingEl) {
+      loadingEl.textContent = `Loading ${meta.name}...`;
+      loadingEl.classList.remove("hidden");
     }
-  });
+
+    await avatarRenderer.addCharacter(charId, meta);
+
+    // Hide loading indicator once all current agents are loaded
+    if (loadingEl) loadingEl.classList.add("hidden");
+  }
 }
 
 function updateAvatarState(state) {
+  // Forward to 3D renderer
+  if (avatarRenderer) {
+    avatarRenderer.handleAvatarState(state);
+  }
+
+  // Legacy DOM fallback
   const slot = document.getElementById(`avatar-${state.id}`);
   if (!slot) return;
-
   if (state.speaking) {
     slot.classList.add("speaking");
   } else {
@@ -345,5 +339,5 @@ function loadScript(url) {
 }
 
 window.addEventListener("resize", () => {
-  if (room) layoutAvatars();
+  if (avatarRenderer) avatarRenderer.layoutAll();
 });

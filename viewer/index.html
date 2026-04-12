@@ -63,9 +63,51 @@
       width: 100vw;
       height: 100vh;
       display: none;
+      background: radial-gradient(ellipse at center bottom, #1a1a2e 0%, #0a0a0f 70%);
     }
 
-    /* Avatar slots arranged in a semicircle */
+    /* --- 3D Avatar slots --- */
+    .avatar-3d-slot {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: left 0.5s ease, top 0.5s ease;
+    }
+
+    .avatar-3d-canvas {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      transition: border-color 0.5s ease, box-shadow 0.5s ease;
+      background: #0d0d1a;
+    }
+
+    .avatar-3d-slot.speaking .avatar-3d-canvas {
+      border-color: #d4a853;
+      box-shadow: 0 0 30px rgba(212, 168, 83, 0.3);
+    }
+
+    .avatar-3d-name {
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: #888;
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
+
+    .avatar-3d-slot.speaking .avatar-3d-name {
+      color: #d4a853;
+    }
+
+    .avatar-3d-provider {
+      font-size: 0.65rem;
+      color: #555;
+      margin-top: 2px;
+      text-align: center;
+    }
+
+    /* Legacy avatar slots (kept for fallback) */
     .avatar-slot {
       position: absolute;
       width: 200px;
@@ -169,6 +211,23 @@
       z-index: 10;
       font-style: italic;
     }
+
+    /* Loading indicator for avatars */
+    #avatar-loading {
+      position: fixed;
+      top: 65px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75rem;
+      color: #666;
+      z-index: 10;
+      transition: opacity 0.5s ease;
+    }
+
+    #avatar-loading.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -181,9 +240,19 @@
   <div id="amphitheater">
     <div id="status">Connecting...</div>
     <div id="debate-title"></div>
+    <div id="avatar-loading">Loading avatars...</div>
     <div id="transcript"></div>
   </div>
 
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+      "talkinghead": "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@v1.7.0/modules/talkinghead.mjs"
+    }
+  }
+  </script>
   <script type="module" src="viewer.js"></script>
 </body>
 </html>
