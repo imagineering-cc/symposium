@@ -100,6 +100,33 @@ Each character file in `characters/` follows the pattern from
 - **Relationships**: how they relate to other figures in the cast
 - **Anti-patterns**: what they would never say or do
 
+### Adding a character is just a file (self-serve)
+
+A new figure needs **only** a `characters/<id>.md` file — no edits to any TS
+map. The agent runtime resolves a character's voice and LLM backend through
+resolvers (`resolveProviderConfig` / `resolveVoice` in `agent/src/providers/types.ts`)
+with this precedence: **curated preset entry → file frontmatter → zero-key
+default** (`claude-code`, i.e. your Claude Max subscription, no API key).
+
+Declare voice/backend in an optional YAML frontmatter block at the top of the
+character file:
+
+```markdown
+---
+voice: sage              # OpenAI TTS voice (optional; defaults to alloy)
+provider: claude-code    # optional; omit for the zero-key default
+---
+# Svante Arrhenius — Character Reference
+...
+```
+
+Then add the id to a debate's `participants:` list and it joins. The original
+eight figures are still pinned via the `PROVIDER_PRESETS` / `CHARACTER_VOICES`
+maps — add a map entry only to pin a character to a specific backend under a
+named preset (e.g. `canonical`). The `characters/` climate cast (Arrhenius,
+Keeling, Meadows, Lovelock, Ostrom, Maathai) are the worked example: file-only,
+no map entries.
+
 ## Coding Rules
 
 - No build step for the viewer. ES modules from CDN via importmap.

@@ -32,7 +32,8 @@ import { loadDebate, listDebates } from "./debate-loader.js";
 import { runAgent } from "./symposium-agent.js";
 import {
   PROVIDER_PRESETS,
-  CHARACTER_VOICES,
+  resolveProviderConfig,
+  resolveVoice,
   type LLMProviderConfig,
 } from "./providers/types.js";
 import { ClaudeCodeProvider } from "./providers/claude-code.js";
@@ -101,11 +102,9 @@ if (!debate.participants.includes(characterId)) {
   process.exit(1);
 }
 
-const providerConfig = providerMap[characterId];
-if (!providerConfig) {
-  console.error(`No provider config for character: ${characterId}`);
-  process.exit(1);
-}
+// Resolve via the shared resolver: curated preset > file frontmatter > claude-code.
+// A character with just a markdown file (no map entry) resolves to the zero-key default.
+const providerConfig = resolveProviderConfig(characterId, providerPreset, character.frontmatter);
 
 console.log(`\n  The Symposium`);
 console.log(`  ─────────────────────────────`);
@@ -155,7 +154,7 @@ function createVoicePipeline(mode: VoiceMode): VoicePipeline {
       }
       return new RealtimePipeline({
         apiKey,
-        voice: CHARACTER_VOICES[characterId!] ?? "alloy",
+        voice: resolveVoice(characterId!, character.frontmatter),
         characterDisplayName: character.displayName,
       });
     }

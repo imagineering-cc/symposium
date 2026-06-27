@@ -20,8 +20,7 @@ import { loadCharacter } from "./character-loader.js";
 import { loadDebate } from "./debate-loader.js";
 import { buildSystemPrompt } from "./character-loader.js";
 import {
-  PROVIDER_PRESETS,
-  CHARACTER_VOICES,
+  resolveProviderConfig,
   type LLMProviderConfig,
 } from "./providers/types.js";
 import { ClaudeCodeProvider } from "./providers/claude-code.js";
@@ -47,13 +46,9 @@ if (!characterId || !debateId) {
 
 const character = await loadCharacter(characterId);
 const debate = await loadDebate(debateId);
-const providerMap = PROVIDER_PRESETS[providerPreset];
-const providerConfig = providerMap?.[characterId];
-
-if (!providerConfig) {
-  console.error(`No provider config for character: ${characterId}`);
-  process.exit(1);
-}
+// Resolve via the shared resolver: curated preset > file frontmatter > claude-code.
+// A character is never "missing" config now — a markdown file alone is enough.
+const providerConfig = resolveProviderConfig(characterId, providerPreset, character.frontmatter);
 
 console.log(`\n  The Symposium (Direct Mode)`);
 console.log(`  ─────────────────────────────`);
@@ -296,5 +291,5 @@ process.on("SIGTERM", () => {
 
 // Keep alive
 await new Promise<void>(resolve => {
-  room.on(RoomEvent.Disconnected, resolve);
+  room.on(RoomEvent.Disconnected, () => resolve());
 });
