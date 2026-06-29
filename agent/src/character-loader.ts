@@ -11,34 +11,70 @@
 import { readFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse as parseYaml } from "yaml";
+import type { CharacterFrontmatter } from "./providers/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CHARACTERS_DIR = resolve(__dirname, "../../characters");
 
+/** Matches an optional YAML frontmatter block at the very top of the file. */
+const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
+
 export interface CharacterConfig {
   /** Character ID (e.g., "turing", "godel"). */
   id: string;
-  /** Full character DNA markdown content. */
+  /** Character DNA markdown content (frontmatter stripped). */
   dna: string;
   /** Display name extracted from the markdown. */
   displayName: string;
+  /**
+   * Optional frontmatter — lets a character file declare its own voice and
+   * provider so adding a figure is just authoring a markdown file (no edits
+   * to the TS maps). Empty object when the file has no frontmatter block.
+   */
+  frontmatter: CharacterFrontmatter;
 }
 
 /**
  * Load a character's DNA from the characters/ directory.
  *
+ * Supports an optional YAML frontmatter block at the top of the file:
+ *
+ *   ---
+ *   voice: sage
+ *   provider: claude-code
+ *   ---
+ *   # Svante Arrhenius — Character Reference
+ *
+ * The frontmatter is parsed out (so it never leaks into the system prompt)
+ * and exposed on `frontmatter`. Resolution precedence lives in the provider
+ * resolvers (see resolveProviderConfig / resolveVoice in providers/types.ts).
+ *
  * @param characterId - The character identifier (e.g., "turing")
- * @returns The character configuration with full DNA content
+ * @returns The character configuration with DNA content + frontmatter
  */
 export async function loadCharacter(characterId: string): Promise<CharacterConfig> {
   const filePath = resolve(CHARACTERS_DIR, `${characterId}.md`);
-  const dna = await readFile(filePath, "utf-8");
+  const raw = await readFile(filePath, "utf-8");
+
+  let frontmatter: CharacterFrontmatter = {};
+  let dna = raw;
+  const fmMatch = raw.match(FRONTMATTER_RE);
+  if (fmMatch) {
+    try {
+      frontmatter = (parseYaml(fmMatch[1]) as CharacterFrontmatter) ?? {};
+    } catch {
+      // Malformed frontmatter is non-fatal — fall back to map-based config.
+      frontmatter = {};
+    }
+    dna = raw.slice(fmMatch[0].length);
+  }
 
   // Extract display name from the first heading (e.g., "# Alan Turing — Character Reference")
   const nameMatch = dna.match(/^#\s+(.+?)(?:\s+—|\s+-)/m);
   const displayName = nameMatch?.[1] ?? characterId;
 
-  return { id: characterId, dna, displayName };
+  return { id: characterId, dna, displayName, frontmatter };
 }
 
 /**

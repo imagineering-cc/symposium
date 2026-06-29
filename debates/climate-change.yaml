@@ -1,0 +1,85 @@
+# The Symposium — Debate: What Do We Owe a Warming World?
+#
+# The greenhouse effect was computed before it was measured, measured before
+# it was believed, and believed before it was acted on. Arrhenius put a number
+# on it, Keeling watched the number climb, Meadows modelled where the curve
+# leads, Lovelock asked whether the planet pushes back, Ostrom showed the
+# commons can be governed, and Maathai knelt down and planted a tree.
+# Now they argue about it in real time.
+
+id: climate-change
+title: "What Do We Owe a Warming World?"
+description: >
+  In 1896 Svante Arrhenius calculated that doubling atmospheric CO2 would warm
+  the Earth several degrees — and welcomed it, imagining a milder sky over cold
+  Sweden. Sixty years later Charles Keeling built the instrument that turned the
+  hypothesis into an undeniable rising curve. Donella Meadows modelled a finite
+  planet and saw overshoot and collapse; James Lovelock saw a living system that
+  self-regulates until it suddenly doesn't. Elinor Ostrom proved communities can
+  govern a shared resource without a single global authority, and Wangari Maathai
+  answered the whole question by organizing women to plant fifty million trees.
+  Six lenses — physics, measurement, systems, Gaia, governance, justice — on one
+  warming world. What do we actually owe it, and to whom?
+
+participants:
+  - arrhenius
+  - keeling
+  - meadows
+  - lovelock
+  - ostrom
+  - maathai
+
+opening:
+  topic: >
+    In 1896, Svante Arrhenius first computed that human coal-burning would warm
+    the planet — and thought it a gift. We now measure that warming on Keeling's
+    curve, model its consequences with Meadows, and argue over whether Lovelock's
+    living Earth will absorb it or break. Ostrom says the commons can be governed;
+    Maathai says it is governed one planted tree at a time. So: what do we owe a
+    warming world — a number, a measurement, a model, a regulator, an institution,
+    or an act?
+  addressed_to: arrhenius
+
+phases:
+  - name: "Opening Statements"
+    mode: moderated
+    description: "Each figure states their position in 2-3 sentences."
+    order:
+      - arrhenius
+      - keeling
+      - meadows
+      - lovelock
+      - ostrom
+      - maathai
+
+  - name: "Open Debate"
+    mode: open
+    description: "Free-form exchange. Figures respond to each other naturally."
+
+  - name: "Cross-Pollination"
+    mode: addressed
+    description: "Directed questions to force cross-disciplinary thinking."
+    prompts:
+      - addressed_to: arrhenius
+        question: "Svante, you welcomed a warmer world as a gift to cold Sweden. Keeling's curve has now climbed past anything you imagined, and fastest harm falls on the equatorial poor you never modelled. Was your optimism a failure of physics, or a failure of imagination?"
+      - addressed_to: keeling
+        question: "Charles, your curve is the most unarguable fact in this room — and the world watched it rise for sixty years and did almost nothing. What good is a perfect measurement that changes no behaviour?"
+      - addressed_to: meadows
+        question: "Dana, your World3 model predicted overshoot. Lovelock says the planet self-regulates; Ostrom says institutions can steer. Where in your leverage points does climate actually get solved — at the parameter, the goal, or the paradigm?"
+      - addressed_to: lovelock
+        question: "James, if Gaia self-regulates, why should we act at all — and if she can be pushed past a tipping point, why do you trust nuclear engineering over the renewables and reforestation the others champion?"
+      - addressed_to: ostrom
+        question: "Lin, Hardin said a shared atmosphere is doomed to tragedy. You proved local commons can be governed without a global authority — but the atmosphere has no boundary and no monitor. Do your design principles survive at planetary scale?"
+      - addressed_to: maathai
+        question: "Wangari, the others bring numbers, curves, models, and institutions. You bring fifty million trees. Is planting trees a real answer to a planetary system, or a moral gesture that lets the powerful avoid the structural change Meadows demands?"
+
+  - name: "Closing Remarks"
+    mode: moderated
+    description: "Each figure offers a final position in light of the exchange."
+    order:
+      - arrhenius
+      - keeling
+      - meadows
+      - lovelock
+      - ostrom
+      - maathai

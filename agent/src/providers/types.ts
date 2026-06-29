@@ -27,6 +27,23 @@ export interface LLMProviderConfig {
 }
 
 /**
+ * Optional per-character config declared in the character markdown's YAML
+ * frontmatter. Lets a new figure be added by authoring a single markdown file
+ * — no edits to the maps below. All fields optional; absence falls back to the
+ * zero-key defaults in the resolvers.
+ */
+export interface CharacterFrontmatter {
+  /** OpenAI TTS voice (alloy, echo, fable, onyx, nova, shimmer, ash, ballad, coral, sage, verse). */
+  voice?: string;
+  /** ElevenLabs voice ID for the premium voice path (consumed once that path lands). */
+  elevenVoice?: string;
+  /** LLM provider override. Defaults to claude-code (zero API keys) when absent. */
+  provider?: LLMProviderConfig["provider"];
+  /** Model override for the chosen provider. */
+  model?: string;
+}
+
+/**
  * Character-to-provider mapping.
  *
  * "Canonical" assigns each figure to a different AI backend for
@@ -53,6 +70,10 @@ export const PROVIDER_PRESETS: Record<string, Record<string, LLMProviderConfig>>
     nash:          { provider: "claude-code" },
     "von-neumann": { provider: "claude-code" },
     dijkstra:      { provider: "claude-code" },
+    // Characters absent here (e.g. the climate cast) resolve via frontmatter +
+    // the claude-code default in resolveProviderConfig() — proof that a new
+    // figure is just a markdown file. Add an entry only to pin a character to a
+    // specific backend under a named preset.
   },
   /** Everyone uses Claude API — only ANTHROPIC_API_KEY needed. */
   claude: {
@@ -91,4 +112,39 @@ export const CHARACTER_VOICES: Record<string, string> = {
   nash:         "shimmer",
   "von-neumann": "ash",
   dijkstra:     "coral",
+  // Characters absent here resolve their voice from file frontmatter (self-serve).
 };
+
+// ---------------------------------------------------------------------------
+// Resolvers — the single door for character runtime config.
+//
+// Precedence: explicit preset/map entry > character frontmatter > zero-key
+// default. run-direct.ts and index.ts both go through these so they can't
+// drift, and a brand-new character needs only a markdown file.
+// ---------------------------------------------------------------------------
+
+/** Zero-key default provider: Claude Code CLI (just a Max subscription). */
+export const DEFAULT_PROVIDER: LLMProviderConfig = { provider: "claude-code" };
+const DEFAULT_VOICE = "alloy";
+
+/**
+ * Resolve a character's LLM provider config.
+ * Precedence: curated preset entry > frontmatter `provider` > claude-code.
+ */
+export function resolveProviderConfig(
+  characterId: string,
+  preset: string,
+  frontmatter?: CharacterFrontmatter,
+): LLMProviderConfig {
+  const fromPreset = PROVIDER_PRESETS[preset]?.[characterId];
+  if (fromPreset) return fromPreset;
+  if (frontmatter?.provider) {
+    return { provider: frontmatter.provider, model: frontmatter.model };
+  }
+  return DEFAULT_PROVIDER;
+}
+
+/** Resolve a character's OpenAI TTS voice. Precedence: map > frontmatter > default. */
+export function resolveVoice(characterId: string, frontmatter?: CharacterFrontmatter): string {
+  return CHARACTER_VOICES[characterId] ?? frontmatter?.voice ?? DEFAULT_VOICE;
+}
