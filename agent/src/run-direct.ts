@@ -133,6 +133,15 @@ console.log(`[${character.displayName}] Connected to room: ${room.name}`);
 const conversationHistory: Message[] = [];
 let lastInputTime = 0;
 let isResponding = false;
+let hasOpened = false;
+
+// Audience-gating: a "viewer" is any non-agent participant (identity not
+// prefixed `symposium-`). Direct-mode agents stay in the room permanently,
+// but the debate should only run while someone is watching — otherwise we
+// burn continuous LLM usage debating to an empty room.
+const isAgentIdentity = (id?: string): boolean => !!id && id.startsWith("symposium-");
+const hasViewer = (): boolean =>
+  Array.from(room.remoteParticipants.values()).some((p) => !isAgentIdentity(p.identity));
 
 const systemPrompt = buildSystemPrompt(character, {
   title: debate.title,
@@ -178,6 +187,8 @@ room.on(RoomEvent.DataReceived, (
 
 room.on(RoomEvent.ParticipantConnected, (p: RemoteParticipant) => {
   console.log(`[${character.displayName}] Participant joined: ${p.identity}`);
+  // Start (or resume) the debate the moment a viewer is watching.
+  if (!isAgentIdentity(p.identity)) maybeOpen();
 });
 room.on(RoomEvent.ParticipantDisconnected, (p: RemoteParticipant) => {
   console.log(`[${character.displayName}] Participant left: ${p.identity}`);
@@ -237,16 +248,43 @@ async function speak(prompt: Message[]): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Opening statement
+// Opening statement — audience-gated.
+//
+// Only the addressed figure drives the start/resume. It gives its opening the
+// first time a viewer appears; if the debate later stalls while unwatched
+// (the room drained and the last turn was ours), it nudges the conversation
+// back to life when a viewer returns. The response loop below independently
+// pauses whenever there is no audience. Together these delete the
+// "debating to an empty room" failure class.
 // ---------------------------------------------------------------------------
-if (debate.opening.addressed_to === characterId) {
-  console.log(`[${character.displayName}] Opening the debate...`);
-  await new Promise(r => setTimeout(r, 3000));
-  await speak([{
-    role: "user",
-    content: `The moderator has opened the debate: "${debate.opening.topic}" — you are addressed first. Give your opening statement in 2-3 sentences.`,
-  }]);
+async function maybeOpen(): Promise<void> {
+  if (debate.opening.addressed_to !== characterId) return; // only the opener drives
+  if (!hasViewer() || isResponding) return;
+
+  if (!hasOpened) {
+    hasOpened = true;
+    console.log(`[${character.displayName}] Viewer present — opening the debate...`);
+    await new Promise((r) => setTimeout(r, 3000));
+    await speak([{
+      role: "user",
+      content: `The moderator has opened the debate: "${debate.opening.topic}" — you are addressed first. Give your opening statement in 2-3 sentences.`,
+    }]);
+    return;
+  }
+
+  // Already opened: resume only if the debate stalled (nobody is mid-turn and
+  // the last thing said was ours, so no other agent will respond).
+  const last = conversationHistory[conversationHistory.length - 1];
+  if (!last || last.role === "assistant") {
+    console.log(`[${character.displayName}] Viewer returned — resuming the debate...`);
+    await speak(conversationHistory.length
+      ? conversationHistory
+      : [{ role: "user", content: `Continue the debate on "${debate.opening.topic}".` }]);
+  }
 }
+
+// A viewer may already be in the room at connect time.
+maybeOpen();
 
 // ---------------------------------------------------------------------------
 // Response loop
@@ -258,6 +296,7 @@ console.log(`[${character.displayName}] Listening for debate...`);
 
 const responseLoop = setInterval(async () => {
   if (isResponding) return;
+  if (!hasViewer()) return; // pause the debate when no one is watching
   if (lastInputTime === 0) return;
   if (Date.now() - lastInputTime < MIN_PAUSE) return;
   if (!floorManager.maySpeak()) return;

@@ -1,0 +1,36 @@
+# Symposium debate agents — the persistent cast.
+#
+# Runs the debate figures as long-lived `run-direct.ts` processes that join the
+# LiveKit room directly (worker/dispatch mode is incompatible with the
+# high-latency claude-code provider — see run-direct.ts header). Agents are
+# audience-gated: they stay silent until a viewer is watching.
+#
+# The claude CLI provides the zero-cost LLM backend (Claude Max via
+# CLAUDE_CODE_OAUTH_TOKEN, supplied at runtime through env_file — never baked
+# into the image).
+FROM node:20-slim
+
+# git is needed by some npm installs; ca-certificates for TLS to LiveKit/Anthropic.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Zero-cost LLM backend: the Claude Code CLI.
+RUN npm install -g @anthropic-ai/claude-code
+
+WORKDIR /app
+
+# Install agent dependencies (standalone — the agent workspace is self-contained).
+COPY agent/package.json ./agent/
+RUN cd agent && npm install --no-audit --no-fund
+
+# Agent source + the character/debate config it loads at runtime.
+COPY agent/ ./agent/
+COPY characters/ ./characters/
+COPY debates/ ./debates/
+
+# Launcher that starts the cast.
+COPY deploy/run-agents.sh ./run-agents.sh
+RUN chmod +x ./run-agents.sh
+
+CMD ["./run-agents.sh"]

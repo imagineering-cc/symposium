@@ -12,3 +12,23 @@ services:
     environment:
       - VIEWER_PORT=3000
       - NODE_ENV=production
+
+  # Persistent debate cast — direct-mode LiveKit agents that idle until a
+  # viewer is watching, then debate. Zero-cost via the claude-code provider
+  # (Claude Max OAuth token supplied through .env, never baked into the image).
+  symposium-agents:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.agents
+    container_name: symposium-agents
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - SYMPOSIUM_DEBATE=can-machines-think
+      - SYMPOSIUM_CAST=turing,godel,lovelace,shannon
+      - SYMPOSIUM_PROVIDERS=claude-code
+      - SYMPOSIUM_VOICE=text
+    depends_on:
+      - symposium
